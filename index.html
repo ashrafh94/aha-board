@@ -73,7 +73,8 @@ const DB={db:null,
   open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('ahaboard',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async get(k){const d=await this.open();return new Promise(r=>{const q=d.transaction('s').objectStore('s').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})},
   async set(k,v){const d=await this.open();return new Promise(r=>{const t=d.transaction('s','readwrite');v==null?t.objectStore('s').delete(k):t.objectStore('s').put(v,k);t.oncomplete=r;t.onerror=r})}};
-const custom={};
+const custom={},stock={};
+async function loadStock(k){try{const r=await fetch('sounds/'+k+'.mp3',{cache:'no-cache'});if(r.ok)stock[k]=await AC().decodeAudioData(await r.arrayBuffer());}catch(e){}}
 async function loadCustom(k){try{const b=await DB.get(k);if(b){custom[k]=await AC().decodeAudioData(await b.arrayBuffer());}else delete custom[k];}catch(e){delete custom[k]}
   document.querySelector(`[data-reset=${k}]`).hidden=!custom[k];}
 function playBuffer(buf){const c=AC(),s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);s.start();}
@@ -137,12 +138,12 @@ function burst(el,k){const r=el.getBoundingClientRect();for(let i=0;i<7;i++){con
   document.body.appendChild(p);setTimeout(()=>p.remove(),1000);}}
 function fire(k){
   AC().resume?.();
-  if(custom[k])playBuffer(custom[k]);else (k==='ah'?sayAha:shakhra)();
+  if(custom[k])playBuffer(custom[k]);else if(stock[k])playBuffer(stock[k]);else (k==='ah'?sayAha:shakhra)();
   const el=$('#'+k);el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');burst(el,k);
   navigator.vibrate?.(k==='sh'?[60,30,60,30,90]:80);
   counts[k]++;localStorage.setItem('ahaCounts',JSON.stringify(counts));showCount(k);
 }
-['ah','sh'].forEach(k=>{$('#'+k).addEventListener('click',()=>fire(k));showCount(k);loadCustom(k);});
+['ah','sh'].forEach(k=>{$('#'+k).addEventListener('click',()=>fire(k));showCount(k);loadCustom(k);loadStock(k);});
 
 /* ---------- record your own ---------- */
 let rec=null;
