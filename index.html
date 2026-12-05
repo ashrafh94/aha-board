@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1b1033">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>أحا بورد</title>
+<style>
+  :root{--bg1:#1b1033;--bg2:#3a1450;--a:#ff5a5f;--b:#ffb627;--ink:#fff8ec}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%}
+  body{font-family:"Cairo","Tajawal","Noto Kufi Arabic","Segoe UI",Tahoma,sans-serif;color:var(--ink);
+    background:radial-gradient(circle at 20% 10%,#5b1d6e 0,transparent 45%),radial-gradient(circle at 90% 90%,#7a2a1a 0,transparent 40%),linear-gradient(160deg,var(--bg1),var(--bg2));
+    display:flex;flex-direction:column;align-items:center;overflow:hidden}
+  header{text-align:center;padding:22px 16px 6px}
+  h1{margin:0;font-size:clamp(30px,9vw,52px);letter-spacing:1px;text-shadow:0 4px 0 #0005}
+  h1 span{display:inline-block;animation:wob 2.4s ease-in-out infinite}
+  .sub{opacity:.75;font-size:15px;margin-top:4px}
+  main{flex:1;display:flex;flex-direction:column;gap:22px;justify-content:center;align-items:center;width:100%;padding:10px 20px 20px}
+  .pad{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .btn{width:min(68vw,300px);aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;color:#2a0d22;
+    font:900 clamp(52px,17vw,96px)/1 inherit;font-family:inherit;position:relative;
+    box-shadow:0 14px 0 #0006,inset 0 -14px 0 #0002,inset 0 10px 20px #fff6;transition:transform .08s,box-shadow .08s}
+  .btn small{display:block;font-size:15px;font-weight:700;margin-top:6px;opacity:.75}
+  .btn:active,.btn.hit{transform:translateY(10px) scale(.97);box-shadow:0 4px 0 #0006,inset 0 -6px 0 #0002,inset 0 10px 20px #fff6}
+  #ah{background:radial-gradient(circle at 35% 30%,#ff9a9c,var(--a))}
+  #sh{background:radial-gradient(circle at 35% 30%,#ffe08a,var(--b))}
+  .btn.shake{animation:shake .45s}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .chip{background:#ffffff1a;border:1px solid #ffffff33;color:var(--ink);border-radius:999px;padding:7px 14px;font:600 14px inherit;font-family:inherit;cursor:pointer}
+  .chip.rec{background:#ff2d55;border-color:#ff2d55;animation:pulse 1s infinite}
+  .count{font-size:13px;opacity:.6}
+  footer{font-size:12px;opacity:.55;padding:0 16px 14px;text-align:center}
+  .pop{position:fixed;pointer-events:none;font-size:34px;animation:fly 1s ease-out forwards;z-index:9}
+  #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.on{opacity:1}
+  @keyframes shake{0%,100%{rotate:0}20%{rotate:-8deg}40%{rotate:7deg}60%{rotate:-5deg}80%{rotate:3deg}}
+  @keyframes wob{0%,100%{rotate:-4deg}50%{rotate:4deg}}
+  @keyframes pulse{50%{opacity:.6}}
+  @keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1.4);opacity:0}}
+  @media (min-width:700px) and (min-height:500px){main{flex-direction:row;gap:60px}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span>أحا</span> بورد 🇪🇬</h1>
+  <div class="sub">دوس… وسيب الباقي علينا</div>
+</header>
+<main>
+  <div class="pad">
+    <button class="btn" id="ah">أحا<small>اللي في القلب</small></button>
+    <div class="tools"><button class="chip" data-rec="ah">🎙️ سجّل صوتك</button><label class="chip">📁 ملف<input type="file" accept="audio/*" data-file="ah" hidden></label><button class="chip" data-reset="ah" hidden>↩︎ الأصلي</button></div>
+    <div class="count" id="c-ah"></div>
+  </div>
+  <div class="pad">
+    <button class="btn" id="sh">شخرة<small>بلدي أصلي</small></button>
+    <div class="tools"><button class="chip" data-rec="sh">🎙️ سجّل صوتك</button><label class="chip">📁 ملف<input type="file" accept="audio/*" data-file="sh" hidden></label><button class="chip" data-reset="sh" hidden>↩︎ الأصلي</button></div>
+    <div class="count" id="c-sh"></div>
+  </div>
+</main>
+<footer>للاستخدام بين الصحاب بس 😅 · سجّل صوتك بنفسك عشان يطلع مظبوط</footer>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+let ctx;
+const AC=()=>ctx||(ctx=new (window.AudioContext||window.webkitAudioContext)());
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* ---------- saved recordings (IndexedDB) ---------- */
+const DB={db:null,
+  open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('ahaboard',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async get(k){const d=await this.open();return new Promise(r=>{const q=d.transaction('s').objectStore('s').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})},
+  async set(k,v){const d=await this.open();return new Promise(r=>{const t=d.transaction('s','readwrite');v==null?t.objectStore('s').delete(k):t.objectStore('s').put(v,k);t.oncomplete=r;t.onerror=r})}};
+const custom={};
+async function loadCustom(k){try{const b=await DB.get(k);if(b){custom[k]=await AC().decodeAudioData(await b.arrayBuffer());}else delete custom[k];}catch(e){delete custom[k]}
+  document.querySelector(`[data-reset=${k}]`).hidden=!custom[k];}
+function playBuffer(buf){const c=AC(),s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);s.start();}
+
+/* ---------- stand-in: "أحا" ---------- */
+let arVoice=null;
+function pickVoice(){const v=speechSynthesis?.getVoices?.()||[];
+  arVoice=v.find(x=>/ar[-_]EG/i.test(x.lang))||v.find(x=>/^ar/i.test(x.lang))||null;}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice;}
+function sayAha(){
+  if(arVoice){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('أَحَّا!');u.voice=arVoice;u.lang=arVoice.lang;u.rate=.85;u.pitch=.8;speechSynthesis.speak(u);return;}
+  synthAha();
+}
+// formant-synth fallback: "a" – breathy "ḥ" – long falling "aaa"
+function synthAha(){
+  const c=AC(),t=c.currentTime,out=c.createGain();out.gain.value=.9;out.connect(c.destination);
+  const src=c.createOscillator();src.type='sawtooth';
+  src.frequency.setValueAtTime(150,t);src.frequency.linearRampToValueAtTime(175,t+.12);
+  src.frequency.setValueAtTime(190,t+.3);src.frequency.exponentialRampToValueAtTime(110,t+.95);
+  const vg=c.createGain();vg.gain.setValueAtTime(0,t);
+  vg.gain.linearRampToValueAtTime(.55,t+.03);vg.gain.linearRampToValueAtTime(.5,t+.13);vg.gain.linearRampToValueAtTime(0,t+.18);
+  vg.gain.setValueAtTime(0,t+.27);vg.gain.linearRampToValueAtTime(.7,t+.33);vg.gain.linearRampToValueAtTime(.45,t+.8);vg.gain.linearRampToValueAtTime(0,t+1);
+  src.connect(vg);
+  [[750,8,1],[1250,10,.6],[2600,12,.25]].forEach(([f,q,g])=>{const b=c.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=q;const gg=c.createGain();gg.gain.value=g*3;vg.connect(b);b.connect(gg);gg.connect(out);});
+  // pharyngeal ḥ: breathy noise between the vowels
+  const n=noise(c,.4),nb=c.createBiquadFilter();nb.type='bandpass';nb.frequency.value=1100;nb.Q.value=1.2;
+  const ng=c.createGain();ng.gain.setValueAtTime(0,t);ng.gain.setValueAtTime(0,t+.15);ng.gain.linearRampToValueAtTime(.5,t+.2);ng.gain.linearRampToValueAtTime(0,t+.33);
+  n.connect(nb);nb.connect(ng);ng.connect(out);n.start(t);src.start(t);src.stop(t+1.05);
+}
+function noise(c,dur){const len=c.sampleRate*dur,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;const s=c.createBufferSource();s.buffer=b;return s;}
+
+/* ---------- stand-in: شخرة (synthesized snort/raspberry) ---------- */
+function shakhra(){
+  const c=AC(),t=c.currentTime,D=1.25,out=c.createGain();out.connect(c.destination);
+  out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(1,t+.06);out.gain.setValueAtTime(1,t+D-.35);out.gain.linearRampToValueAtTime(0,t+D);
+  // throaty snore rattle: low pulse train flapping
+  const osc=c.createOscillator();osc.type='sawtooth';
+  osc.frequency.setValueAtTime(38,t);osc.frequency.linearRampToValueAtTime(55,t+.3);osc.frequency.linearRampToValueAtTime(42,t+D);
+  const lfo=c.createOscillator();lfo.frequency.value=23;const lg=c.createGain();lg.gain.value=14;lfo.connect(lg);lg.connect(osc.frequency);
+  const shaper=c.createWaveShaper();const curve=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/512-1;curve[i]=Math.tanh(x*6)}shaper.curve=curve;
+  const flap=c.createGain();flap.gain.value=0;const am=c.createOscillator();am.type='square';am.frequency.setValueAtTime(30,t);am.frequency.linearRampToValueAtTime(22,t+D);
+  const amg=c.createGain();amg.gain.value=.5;am.connect(amg);amg.connect(flap.gain);
+  const base=c.createConstantSource?c.createConstantSource():null;if(base){base.offset.value=.5;base.connect(flap.gain);base.start(t);base.stop(t+D);}
+  osc.connect(shaper);shaper.connect(flap);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.linearRampToValueAtTime(1500,t+.35);lp.frequency.linearRampToValueAtTime(700,t+D);lp.Q.value=4;
+  flap.connect(lp);const og=c.createGain();og.gain.value=.55;lp.connect(og);og.connect(out);
+  // nasal/throat air noise
+  const n=noise(c,D),bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.setValueAtTime(500,t);bp.frequency.linearRampToValueAtTime(900,t+D);bp.Q.value=1.5;
+  const ng=c.createGain();ng.gain.value=0;const nm=c.createGain();nm.gain.value=.35;am.connect(nm);nm.connect(ng.gain);
+  const nb=c.createGain();nb.gain.value=.35;n.connect(bp);bp.connect(nb);nb.connect(ng);ng.connect(out);
+  [osc,lfo,am,n].forEach(o=>{o.start(t);o.stop(t+D)});
+}
+
+/* ---------- buttons ---------- */
+const counts=JSON.parse(localStorage.getItem('ahaCounts')||'{"ah":0,"sh":0}');
+function showCount(k){$('#c-'+k).textContent=counts[k]?`اتداس ${counts[k].toLocaleString('ar-EG')} مرة`:''}
+const emoji={ah:['😤','🤯','😳','‼️','🙄'],sh:['💨','😏','🐷','💥','🤭']};
+function burst(el,k){const r=el.getBoundingClientRect();for(let i=0;i<7;i++){const p=document.createElement('div');p.className='pop';
+  p.textContent=emoji[k][i%emoji[k].length];p.style.left=r.left+r.width/2-17+'px';p.style.top=r.top+r.height/2-17+'px';
+  const a=Math.random()*Math.PI*2,d=110+Math.random()*90;p.style.setProperty('--dx',Math.cos(a)*d+'px');p.style.setProperty('--dy',Math.sin(a)*d+'px');p.style.setProperty('--r',(Math.random()*80-40)+'deg');
+  document.body.appendChild(p);setTimeout(()=>p.remove(),1000);}}
+function fire(k){
+  AC().resume?.();
+  if(custom[k])playBuffer(custom[k]);else (k==='ah'?sayAha:shakhra)();
+  const el=$('#'+k);el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');burst(el,k);
+  navigator.vibrate?.(k==='sh'?[60,30,60,30,90]:80);
+  counts[k]++;localStorage.setItem('ahaCounts',JSON.stringify(counts));showCount(k);
+}
+['ah','sh'].forEach(k=>{$('#'+k).addEventListener('click',()=>fire(k));showCount(k);loadCustom(k);});
+
+/* ---------- record your own ---------- */
+let rec=null;
+document.querySelectorAll('[data-rec]').forEach(b=>b.addEventListener('click',async()=>{
+  const k=b.dataset.rec;
+  if(rec){rec.stop();return;}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('المتصفح ده مش بيسمح بالتسجيل 😕');return;}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){toast('المايك مقفول هنا، استخدم زرار 📁 ملف وسجّل من ريكوردر الموبايل');return;}
+  const chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());b.classList.remove('rec');b.textContent='🎙️ سجّل صوتك';rec=null;clearTimeout(auto);
+    const blob=new Blob(chunks,{type:chunks[0]?.type||'audio/webm'});await DB.set(k,blob);await loadCustom(k);toast(custom[k]?'اتحفظ ✅ دوس الزرار وجرب':'التسجيل مطلعش، جرب تاني');};
+  rec.start();b.classList.add('rec');b.textContent='⏹ وقّف';toast('بيسجّل… قول اللي في نفسك 🎤');
+  const auto=setTimeout(()=>rec&&rec.stop(),4000);
+}));
+document.querySelectorAll('[data-file]').forEach(i=>i.addEventListener('change',async()=>{const k=i.dataset.file,f=i.files[0];if(!f)return;
+  await DB.set(k,f);await loadCustom(k);i.value='';toast(custom[k]?'اتحفظ ✅ دوس الزرار وجرب':'الملف ده مش راضي يشتغل، جرب mp3 أو wav');}));
+document.querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.reset;await DB.set(k,null);await loadCustom(k);toast('رجع الصوت الأصلي');}));
+</script>
+</body>
+</html>
